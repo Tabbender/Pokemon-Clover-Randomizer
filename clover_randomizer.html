@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pokémon Clover Randomizer</title>
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--card:#f4f4f6;--acc:#2f7d4f;--bd:#d8d8dd}
+@media(prefers-color-scheme:dark){:root{--bg:#171719;--fg:#ececf0;--mut:#9a9aa2;--card:#222226;--acc:#4cb577;--bd:#3a3a40}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.5rem;margin:0 0 4px}p.s{color:var(--mut);margin:0 0 16px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+label.o{display:flex;gap:8px;align-items:flex-start;padding:4px 0}label.o.d{color:var(--mut)}
+input[type=text]{padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);width:12em}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:1rem;cursor:pointer}
+button.g{background:none;color:var(--acc);border:1px solid var(--acc);padding:5px 10px;font-size:.85rem}
+button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:var(--mut);margin-top:10px}
+</style></head><body><main>
+<h1>Pokémon Clover Randomizer</h1>
+<p class="s">Supports Pokémon Clover v1.3 (.gba). Everything runs locally in your browser; the ROM is never uploaded.</p>
+<div class="c"><b>1. Choose your ROM</b><br><input type="file" id="f" accept=".gba"></div>
+<div class="c"><b>2. Options</b> <button class="g" id="all">Select / clear all</button><div id="ops"></div></div>
+<div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
+<small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
+<button id="go" disabled>Randomize and download</button><div id="st"></div>
+</main>
+<script>
+const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
+const GIVE=[0x1a1799,0x2a651a,0x31a5df,0x333d4d,0x7c71c1,0x7d6d19,0x858814,0x85cbdb];
+const BALLS=[0x85423f,0x8545c2,0x8545f8];
+const SHOP=[[0x1698e4,0x1698fa,0x169910,0x169926,0x169b05,0x169b15],[0x88417e,0x88418e,0x88419e,0x8841ae,0x8841be,0x884200,0x88420b,0x884216,0x884221,0x88422c,0x884237],[0x3b68a0,0x3b68b0],[0x89e267],[0xec672d]];
+const PICK=[0x873ae8,0x873f9d,0x873fb8];
+const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c];
+const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes purchasable Pokémon)'],['starters','Randomize starters'],
+['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
+['egg','Randomize egg moves'],['abil','Randomize abilities (2 regular + 2 hidden slots)'],
+['evo','Randomize evolutions (new targets, same triggers; no evolution loops)'],['stats','Randomize Pokémon stats (the six base stats are shuffled, total kept)'],
+['ptype','Randomize Pokémon types'],['mtype','Randomize move types (damaging moves)'],['trainer','Randomize trainer Pokémon (and their moves when manually set)']];
+function randomize(rom,o,seed){
+ const d=new DataView(rom.buffer),g=a=>d.getUint16(a,true),s=(a,v)=>d.setUint16(a,v,true),u32=a=>d.getUint32(a,true);
+ let h=2166136261;for(const c of String(seed)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
+ let t=h>>>0;const R=()=>{t=(t+0x6D2B79F5)>>>0;let x=Math.imul(t^t>>>15,1|t);x^=x+Math.imul(x^x>>>7,61|x);return((x^x>>>14)>>>0)/4294967296};
+ const rnd=n=>Math.floor(R()*n),pick=a=>a[rnd(a.length)];
+ const samp=(a,n)=>{a=a.slice();for(let i=0;i<n;i++){const j=i+rnd(a.length-i);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n)};
+ const SP=[],MV=[],AB=[];
+ for(let i=1;i<412;i++)if(rom[O.names+11*i]!=0xAC)SP.push(i);
+ for(let m=1;m<720;m++)if(m!=165)MV.push(m);
+ for(let a=1;a<255;a++)if(a!=78)AB.push(a);
+ const SPS=new Set(SP),L=[],ty=new Set(),nm=i=>{let r='';for(let k=0;k<10;k++){const c=rom[O.names+11*i+k];if(c==255)break;r+=c>=0xBB&&c<=0xD4?String.fromCharCode(65+c-0xBB):c>=0xD5&&c<=0xEE?String.fromCharCode(97+c-0xD5):'?'}return r};
+ for(let i=1;i<720;i++)ty.add(rom[O.mv+12*i+2]);SP.forEach(p=>{ty.add(rom[O.bs+28*p+6]);ty.add(rom[O.bs+28*p+7])});
+ const T=[...ty].filter(x=>x<32&&x!=9);
+ if(o.wild){const arr=new Map();
+  for(let i=0;i<161;i++){const hd=O.wild+20*i;[12,5,5,10].forEach((n,k)=>{const p=u32(hd+4+4*k);if(!p)return;const w=u32(p-0x08000000+4)-0x08000000;if(w<0||w>=rom.length)return;arr.set(w,Math.max(arr.get(w)||0,n))})}
+  let n=0;arr.forEach((len,a)=>{for(let k=0;k<len;k++){const q=a+4*k+2;if(SPS.has(g(q))){s(q,pick(SP));n++}}});
+  let st=0;for(const a of STAT)if(rom[a]==0xb6&&SPS.has(g(a+1))){s(a+1,pick(SP));st++}
+  L.push(`Wild encounter slots: ${n}, static encounters: ${st}`)}
+ if(o.gift){let n=0;for(const a of GIVE)if(rom[a]==0x79&&SPS.has(g(a+1))){s(a+1,pick(SP));n++}
+  const pk=samp(SP,3);PICK.forEach((a,i)=>{if(rom[a]==0x16&&SPS.has(g(a+3))){s(a+3,pk[i]);if(rom[a+5]==0xa1)s(a+6,pk[i]);n++}});
+  let sh=0;SHOP.forEach(grp=>{if(!grp.every(a=>(rom[a]==0x16||rom[a]==0x21)&&SPS.has(g(a+3))))return;
+   const old=[...new Set(grp.map(a=>g(a+3)))],nw=samp(SP,old.length);grp.forEach(a=>s(a+3,nw[old.indexOf(g(a+3))]));sh+=old.length});
+  L.push(`Gift Pokémon: ${n} (includes the level-20 pick-one gift) + ${sh} purchasable Pokémon; shop and menu text still show the old names`)}
+ if(o.starters){const n=samp(SP,3),mp={1:n[0],7:n[1],4:n[2]};n.forEach((v,j)=>s(O.start+2*j,v));
+  for(const b of BALLS){s(b+8,mp[g(b+8)]);s(b+13,mp[g(b+13)])}
+  L.push('Starters (balls 1-3): '+n.map(nm).join(', ')+' (the ball descriptions still show the old names)')}
+ if(o.learn){const seen=new Set();let n=0;SP.forEach(sp=>{const p=u32(O.ls+4*sp)-0x08000000;if(seen.has(p))return;seen.add(p);const e=[];for(let a=p;rom[a]<0xfe;a+=3)e.push(a);samp(MV,e.length).forEach((m,i)=>s(e[i]+1,m));n+=e.length});L.push(`Level-up moves: ${n}`)}
+ if(o.tm){const hm=[];for(let i=50;i<58;i++)hm.push(g(O.tm+2*i));const tm=samp(MV.filter(m=>!hm.includes(m)&&m!=291),50);tm.forEach((m,i)=>{s(O.tm+2*i,m);s(O.tm2+2*i,m)});L.push('TMs: '+tm.map((m,i)=>`TM${String(i+1).padStart(2,'0')}=${m}`).join(' '))}
+ if(o.tutor){const lists=new Map();SP.forEach(sp=>{const p=u32(O.tut+4*sp)-0x08000000;let n=0;while(g(p+2*n)>0&&g(p+2*n)<720&&n<150)n++;if(n)lists.set(p,n)});
+  const as=new Map();[...lists].sort((a,b)=>b[1]-a[1]).forEach(([p,n])=>{const ad=[],tk=new Set();for(let k=0;k<n;k++){const a=p+2*k;as.has(a)?tk.add(as.get(a)):ad.push(a)}const f=samp(MV.filter(m=>!tk.has(m)),ad.length);ad.forEach((a,i)=>as.set(a,f[i]))});
+  as.forEach((m,a)=>s(a,m));L.push(`Tutor move entries: ${as.size}`)}
+ if(o.abil){SP.forEach(sp=>{const b=O.bs+28*sp,sl=[22,23,26,27].filter(x=>x==22||rom[b+x]);samp(AB,sl.length).forEach((a,i)=>rom[b+sl[i]]=a)});L.push(`Abilities: ${SP.length} species`)}
+ if(o.egg){let a=0x7b93dc,n=0,cur=[];const fl=()=>{samp(MV,cur.length).forEach((m,i)=>s(cur[i],m));n+=cur.length;cur=[]};
+  for(;g(a)!=0xffff;a+=2){if(g(a)>=20000)fl();else cur.push(a)}fl();L.push(`Egg moves: ${n}`)}
+ if(o.evo){const E=0x259754,to=new Map(),sl=[];
+  for(const sp of SP)for(let k=0;k<5;k++){const a=E+40*sp+8*k;if(SPS.has(g(a+4)))sl.push([sp,a])}
+  const reach=(f,x)=>{const st=[f],sn=new Set();while(st.length){const c=st.pop();if(c==x)return true;if(sn.has(c))continue;sn.add(c);(to.get(c)||[]).forEach(y=>st.push(y))}return false};
+  samp(sl,sl.length).forEach(([sp,a])=>{const t=pick(SP.filter(x=>x!=sp&&!reach(x,sp)));s(a+4,t);to.set(sp,(to.get(sp)||[]).concat(t))});
+  L.push(`Evolutions: ${sl.length}`)}
+ if(o.stats){SP.forEach(sp=>{const b=O.bs+28*sp;samp([0,1,2,3,4,5].map(i=>rom[b+i]),6).forEach((v,i)=>rom[b+i]=v)});L.push('Base stats shuffled')}
+ if(o.ptype){SP.forEach(sp=>{const b=O.bs+28*sp+6,mono=rom[b]==rom[b+1],t1=pick(T);let t2=t1;if(!mono)do t2=pick(T);while(t2==t1);rom[b]=t1;rom[b+1]=t2});L.push('Pokémon types randomized')}
+ if(o.mtype){let n=0;for(let m=1;m<720;m++){const b=O.mv+12*m;if(m!=165&&rom[b+1]>0&&rom[b+2]!=9){rom[b+2]=pick(T);n++}}L.push(`Move types: ${n}`)}
+ if(o.trainer){const mem=new Map(),skip=[];
+  for(let i=0;i<743;i++){const e=O.tr+40*i,f=rom[e],sz=u32(e+32),p=u32(e+36)-0x08000000,es=f&1?16:8,ad=[];for(let k=0;k<sz;k++)ad.push(p+k*es);
+   if(f>3||ad.some(a=>!SPS.has(g(a+4)))){skip.push(i);continue}ad.forEach(a=>mem.set(a,f))}
+  let mv=0;mem.forEach((f,a)=>{s(a+4,pick(SP));if(f&1){const mo=a+(f&2?8:6),sl=[0,1,2,3].filter(j=>g(mo+2*j)>0&&g(mo+2*j)<720);samp(MV,sl.length).forEach((m,i)=>s(mo+2*sl[i],m));mv+=sl.length}});
+  L.push(`Trainer Pokémon: ${mem.size}, custom moves: ${mv}, skipped invalid trainers: ${skip.length}`)}
+ return L}
+function check(r){
+ if(r.length!=16777216)return'Unexpected file size: this tool supports the 16 MB Pokémon Clover v1.3 ROM only.';
+ if(String.fromCharCode(...r.slice(0xAC,0xB0))!='BPEE'||r[O.names+11]!=0xC1||r[O.names+12]!=0xE6||r[O.names+13]!=0xD5)return'This does not look like Pokémon Clover v1.3.';
+ const d=new DataView(r.buffer);if(d.getUint16(O.start,true)!=1||d.getUint16(O.start+2,true)!=7||d.getUint16(O.start+4,true)!=4)return'Starter table not found: this ROM is a different version or already randomized for starters.';
+ if(!BALLS.every((b,i)=>r[b]==0x16&&d.getUint16(b+3,true)==i&&d.getUint16(b+8,true)==[1,7,4][i]))return'Starter ball scripts not found: this ROM is a different version.';
+ if(d.getUint16(0x7b93dc,true)!=20001)return'Egg move table not found: this ROM is a different version.';
+ return''}
+if(typeof document!=='undefined'&&document.getElementById('go')){
+ const $=i=>document.getElementById(i);let rom=null;
+ $('ops').innerHTML=OPTS.map(([k,t,x])=>`<label class="o${x?' d':''}"><input type="checkbox" id="o_${k}"${x?' disabled':' checked'}> <span>${t}</span></label>`).join('');
+ const newSeed=()=>$('seed').value=Math.random().toString(36).slice(2,10);newSeed();$('rs').onclick=newSeed;
+ $('all').onclick=()=>{const bx=OPTS.filter(o=>!o[2]).map(o=>$('o_'+o[0]));const on=bx.every(b=>b.checked);bx.forEach(b=>b.checked=!on)};
+ $('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;rom=new Uint8Array(await f.arrayBuffer());const err=check(rom);$('st').textContent=err||'ROM accepted: '+f.name;$('go').disabled=!!err};
+ $('go').onclick=()=>{const out=rom.slice(),o={};OPTS.forEach(([k])=>{const b=$('o_'+k);o[k]=b&&b.checked&&!b.disabled});const seed=$('seed').value||'0';
+  const log=randomize(out,o,seed);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'application/octet-stream'}));a.download=`Pokemon_Clover_v1_3_randomized_${seed}.gba`;a.click();
+  $('st').textContent='Done. Seed: '+seed+'\n'+log.join('\n')}}
+</script></body></html>
