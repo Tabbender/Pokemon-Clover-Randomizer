@@ -17,7 +17,7 @@ button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:va
 <h1>Pokémon Clover Randomizer</h1>
 <p class="s">Supports Pokémon Clover v1.3 (.gba). Everything runs locally in your browser; the ROM is never uploaded.</p>
 <div class="c"><b>1. Choose your ROM</b><br><input type="file" id="f" accept=".gba"></div>
-<div class="c"><b>2. Options</b> <button class="g" id="all">Select / clear all</button><div id="ops"></div></div>
+<div class="c"><b>2. Options</b> <button class="g" id="all">Select / clear all</button><div id="ops"></div><small style="color:var(--mut)">Randomizing wild encounters, starters or gifts automatically disables the game's legendary anti-cheat check before the Hall of Fame.</small></div>
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
 <small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
@@ -40,12 +40,12 @@ function randomize(rom,o,seed){
  let t=h>>>0;const R=()=>{t=(t+0x6D2B79F5)>>>0;let x=Math.imul(t^t>>>15,1|t);x^=x+Math.imul(x^x>>>7,61|x);return((x^x>>>14)>>>0)/4294967296};
  const rnd=n=>Math.floor(R()*n),pick=a=>a[rnd(a.length)];
  const samp=(a,n)=>{a=a.slice();for(let i=0;i<n;i++){const j=i+rnd(a.length-i);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n)};
- const SP=[],MV=[],AB=[];
- for(let i=1;i<412;i++)if(rom[O.names+11*i]!=0xAC)SP.push(i);
+ const VY=252,SP=[],MV=[],AB=[],ALL=[],VYA=[22,23,26,27].map(x=>rom[O.bs+28*VY+x]).filter(Boolean);
+ for(let i=1;i<412;i++)if(rom[O.names+11*i]!=0xAC){ALL.push(i);if(i!=VY)SP.push(i)}
  for(let m=1;m<720;m++)if(m!=165)MV.push(m);
- for(let a=1;a<255;a++)if(a!=78)AB.push(a);
+ for(let a=1;a<255;a++)if(a!=78&&!VYA.includes(a))AB.push(a);
  const SPS=new Set(SP),L=[],ty=new Set(),nm=i=>{let r='';for(let k=0;k<10;k++){const c=rom[O.names+11*i+k];if(c==255)break;r+=c>=0xBB&&c<=0xD4?String.fromCharCode(65+c-0xBB):c>=0xD5&&c<=0xEE?String.fromCharCode(97+c-0xD5):'?'}return r};
- for(let i=1;i<720;i++)ty.add(rom[O.mv+12*i+2]);SP.forEach(p=>{ty.add(rom[O.bs+28*p+6]);ty.add(rom[O.bs+28*p+7])});
+ for(let i=1;i<720;i++)ty.add(rom[O.mv+12*i+2]);ALL.forEach(p=>{ty.add(rom[O.bs+28*p+6]);ty.add(rom[O.bs+28*p+7])});
  const T=[...ty].filter(x=>x<32&&x!=9);
  if(o.wild){const arr=new Map();
   for(let i=0;i<161;i++){const hd=O.wild+20*i;[12,5,5,10].forEach((n,k)=>{const p=u32(hd+4+4*k);if(!p)return;const w=u32(p-0x08000000+4)-0x08000000;if(w<0||w>=rom.length)return;arr.set(w,Math.max(arr.get(w)||0,n))})}
@@ -60,27 +60,30 @@ function randomize(rom,o,seed){
  if(o.starters){const n=samp(SP,3),mp={1:n[0],7:n[1],4:n[2]};n.forEach((v,j)=>s(O.start+2*j,v));
   for(const b of BALLS){s(b+8,mp[g(b+8)]);s(b+13,mp[g(b+13)])}
   L.push('Starters (balls 1-3): '+n.map(nm).join(', ')+' (the ball descriptions still show the old names)')}
- if(o.learn){const seen=new Set();let n=0;SP.forEach(sp=>{const p=u32(O.ls+4*sp)-0x08000000;if(seen.has(p))return;seen.add(p);const e=[];for(let a=p;rom[a]<0xfe;a+=3)e.push(a);samp(MV,e.length).forEach((m,i)=>s(e[i]+1,m));n+=e.length});L.push(`Level-up moves: ${n}`)}
+ if(o.learn){const seen=new Set();let n=0;ALL.forEach(sp=>{const p=u32(O.ls+4*sp)-0x08000000;if(seen.has(p))return;seen.add(p);const e=[];for(let a=p;rom[a]<0xfe;a+=3)e.push(a);samp(MV,e.length).forEach((m,i)=>s(e[i]+1,m));n+=e.length});L.push(`Level-up moves: ${n}`)}
  if(o.tm){const hm=[];for(let i=50;i<58;i++)hm.push(g(O.tm+2*i));const tm=samp(MV.filter(m=>!hm.includes(m)&&m!=291),50);tm.forEach((m,i)=>{s(O.tm+2*i,m);s(O.tm2+2*i,m)});L.push('TMs: '+tm.map((m,i)=>`TM${String(i+1).padStart(2,'0')}=${m}`).join(' '))}
- if(o.tutor){const lists=new Map();SP.forEach(sp=>{const p=u32(O.tut+4*sp)-0x08000000;let n=0;while(g(p+2*n)>0&&g(p+2*n)<720&&n<150)n++;if(n)lists.set(p,n)});
+ if(o.tutor){const lists=new Map();ALL.forEach(sp=>{const p=u32(O.tut+4*sp)-0x08000000;let n=0;while(g(p+2*n)>0&&g(p+2*n)<720&&n<150)n++;if(n)lists.set(p,n)});
   const as=new Map();[...lists].sort((a,b)=>b[1]-a[1]).forEach(([p,n])=>{const ad=[],tk=new Set();for(let k=0;k<n;k++){const a=p+2*k;as.has(a)?tk.add(as.get(a)):ad.push(a)}const f=samp(MV.filter(m=>!tk.has(m)),ad.length);ad.forEach((a,i)=>as.set(a,f[i]))});
   as.forEach((m,a)=>s(a,m));L.push(`Tutor move entries: ${as.size}`)}
- if(o.abil){SP.forEach(sp=>{const b=O.bs+28*sp,sl=[22,23,26,27].filter(x=>x==22||rom[b+x]);samp(AB,sl.length).forEach((a,i)=>rom[b+sl[i]]=a)});L.push(`Abilities: ${SP.length} species`)}
+ if(o.abil){ALL.forEach(sp=>{if(sp==VY)return;const b=O.bs+28*sp,sl=[22,23,26,27].filter(x=>x==22||rom[b+x]);samp(AB,sl.length).forEach((a,i)=>rom[b+sl[i]]=a)});L.push(`Abilities: ${ALL.length-1} species (Vyglass and its ability excluded)`)}
  if(o.egg){let a=0x7b93dc,n=0,cur=[];const fl=()=>{samp(MV,cur.length).forEach((m,i)=>s(cur[i],m));n+=cur.length;cur=[]};
   for(;g(a)!=0xffff;a+=2){if(g(a)>=20000)fl();else cur.push(a)}fl();L.push(`Egg moves: ${n}`)}
  if(o.evo){const E=0x259754,to=new Map(),sl=[];
-  for(const sp of SP)for(let k=0;k<5;k++){const a=E+40*sp+8*k;if(SPS.has(g(a+4)))sl.push([sp,a])}
+  for(const sp of ALL)for(let k=0;k<5;k++){const a=E+40*sp+8*k;if(SPS.has(g(a+4)))sl.push([sp,a])}
   const reach=(f,x)=>{const st=[f],sn=new Set();while(st.length){const c=st.pop();if(c==x)return true;if(sn.has(c))continue;sn.add(c);(to.get(c)||[]).forEach(y=>st.push(y))}return false};
   samp(sl,sl.length).forEach(([sp,a])=>{const t=pick(SP.filter(x=>x!=sp&&!reach(x,sp)));s(a+4,t);to.set(sp,(to.get(sp)||[]).concat(t))});
   L.push(`Evolutions: ${sl.length}`)}
- if(o.stats){SP.forEach(sp=>{const b=O.bs+28*sp;samp([0,1,2,3,4,5].map(i=>rom[b+i]),6).forEach((v,i)=>rom[b+i]=v)});L.push('Base stats shuffled')}
- if(o.ptype){SP.forEach(sp=>{const b=O.bs+28*sp+6,mono=rom[b]==rom[b+1],t1=pick(T);let t2=t1;if(!mono)do t2=pick(T);while(t2==t1);rom[b]=t1;rom[b+1]=t2});L.push('Pokémon types randomized')}
+ if(o.stats){ALL.forEach(sp=>{const b=O.bs+28*sp;samp([0,1,2,3,4,5].map(i=>rom[b+i]),6).forEach((v,i)=>rom[b+i]=v)});L.push('Base stats shuffled')}
+ if(o.ptype){ALL.forEach(sp=>{const b=O.bs+28*sp+6,mono=rom[b]==rom[b+1],t1=pick(T);let t2=t1;if(!mono)do t2=pick(T);while(t2==t1);rom[b]=t1;rom[b+1]=t2});L.push('Pokémon types randomized')}
  if(o.mtype){let n=0;for(let m=1;m<720;m++){const b=O.mv+12*m;if(m!=165&&rom[b+1]>0&&rom[b+2]!=9){rom[b+2]=pick(T);n++}}L.push(`Move types: ${n}`)}
- if(o.trainer){const mem=new Map(),skip=[];
+ if(o.trainer){const mem=new Map(),skip=[],AS=new Set(ALL);
   for(let i=0;i<743;i++){const e=O.tr+40*i,f=rom[e],sz=u32(e+32),p=u32(e+36)-0x08000000,es=f&1?16:8,ad=[];for(let k=0;k<sz;k++)ad.push(p+k*es);
-   if(f>3||ad.some(a=>!SPS.has(g(a+4)))){skip.push(i);continue}ad.forEach(a=>mem.set(a,f))}
-  let mv=0;mem.forEach((f,a)=>{s(a+4,pick(SP));if(f&1){const mo=a+(f&2?8:6),sl=[0,1,2,3].filter(j=>g(mo+2*j)>0&&g(mo+2*j)<720);samp(MV,sl.length).forEach((m,i)=>s(mo+2*sl[i],m));mv+=sl.length}});
+   if(f>3||ad.some(a=>!AS.has(g(a+4)))){skip.push(i);continue}ad.forEach(a=>mem.set(a,f))}
+  let mv=0;mem.forEach((f,a)=>{if(!SPS.has(g(a+4)))return;s(a+4,pick(SP));if(f&1){const mo=a+(f&2?8:6),sl=[0,1,2,3].filter(j=>g(mo+2*j)>0&&g(mo+2*j)<720);samp(MV,sl.length).forEach((m,i)=>s(mo+2*sl[i],m));mv+=sl.length}});
   L.push(`Trainer Pokémon: ${mem.size}, custom moves: ${mv}, skipped invalid trainers: ${skip.length}`)}
+ if(o.wild||o.starters||o.gift){let n=0;
+  if(rom[0xeca5d7]==3)for(let a=0xeca4cc;a<0xeca640;a++)if(rom[a]==4&&u32(a+1)==0x08eca609){d.setUint32(a+1,0x08eca5d7,true);n++}
+  L.push(n==14?'Legendary anti-cheat check disabled (14 species checks bypassed)':'WARNING: legendary anti-cheat check could not be patched ('+n+'/14 found)')}
  return L}
 function check(r){
  if(r.length!=16777216)return'Unexpected file size: this tool supports the 16 MB Pokémon Clover v1.3 ROM only.';
