@@ -21,7 +21,7 @@ button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:va
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
 <small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
-<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.2</footer>
+<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.3</footer>
 </main>
 <script>
 const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
@@ -64,9 +64,17 @@ function randomize(rom,o,seed){
   L.push('Starters (balls 1-3): '+n.map(nm).join(', ')+' (the ball descriptions still show the old names)')}
  if(o.learn){const seen=new Set();let n=0;ALL.forEach(sp=>{const p=u32(O.ls+4*sp)-0x08000000;if(seen.has(p))return;seen.add(p);const e=[];for(let a=p;rom[a]<0xfe;a+=3)e.push(a);samp(MV,e.length).forEach((m,i)=>s(e[i]+1,m));n+=e.length});L.push(`Level-up moves: ${n}`)}
  if(o.tm){const hm=[];for(let i=50;i<58;i++)hm.push(g(O.tm+2*i));const tm=samp(MV.filter(m=>!hm.includes(m)&&m!=291),50);tm.forEach((m,i)=>{s(O.tm+2*i,m);s(O.tm2+2*i,m)});L.push('TMs: '+tm.map((m,i)=>`TM${String(i+1).padStart(2,'0')}=${m}`).join(' '))}
- if(o.tutor){const lists=new Map();ALL.forEach(sp=>{const p=u32(O.tut+4*sp)-0x08000000;let n=0;while(g(p+2*n)>0&&g(p+2*n)<720&&n<150)n++;if(n)lists.set(p,n)});
-  const as=new Map();[...lists].sort((a,b)=>b[1]-a[1]).forEach(([p,n])=>{const ad=[],tk=new Set();for(let k=0;k<n;k++){const a=p+2*k;as.has(a)?tk.add(as.get(a)):ad.push(a)}const f=samp(MV.filter(m=>!tk.has(m)),ad.length);ad.forEach((a,i)=>as.set(a,f[i]))});
-  as.forEach((m,a)=>s(a,m));L.push(`Tutor move entries: ${as.size}`)}
+ if(o.tutor){const el=new Set(),U=new Set();
+  ALL.forEach(sp=>{let a=u32(O.tut+4*sp)-0x08000000,n=0;for(;g(a)>0&&g(a)<720&&n<150;a+=2,n++){el.add(a);U.add(g(a))}});
+  const MT=new Set([0x858bf7,0x891f7c,0x4926b0]),pv=p=>p>=0x08000000&&p<0x08000000+rom.length;
+  const reach=st=>{for(let k=0;k<160;k++){const a=st+k;if((rom[a]==4||rom[a]==5)&&pv(u32(a+1))&&MT.has(u32(a+1)-0x08000000))return true;if(rom[a]==0x25&&rom[a+1]==0x8d&&rom[a+2]==1)return true}return false};
+  const sites=[];
+  for(let i=0;i<rom.length-12;i++)if(rom[i]==0x16&&rom[i+1]==5&&rom[i+2]==0x80&&U.has(g(i+3))){const op=rom[i+5];let ok;
+   if(op==4||op==5){const p=u32(i+6),t=p-0x08000000;ok=pv(p)&&(MT.has(t)||reach(t))}else ok=reach(i+5);
+   if(ok)sites.push(i)}
+  const M=[...new Set(sites.map(i=>g(i+3)))],Ms=new Set(M),pool=MV.filter(m=>Ms.has(m)||!U.has(m)),nw=samp(pool,M.length),f=new Map(M.map((m,j)=>[m,nw[j]]));
+  sites.forEach(i=>s(i+3,f.get(g(i+3))));el.forEach(a=>{if(f.has(g(a)))s(a,f.get(g(a)))});
+  L.push(`Tutors: ${sites.length} tutor scripts remapped (${M.length} moves). Every Pokémon that could learn an old tutor move can learn its replacement; tutor dialogue still names the old moves`)}
  if(o.abil){ALL.forEach(sp=>{if(sp==VY)return;const b=O.bs+28*sp,sl=[22,23,26,27].filter(x=>x==22||rom[b+x]);samp(AB,sl.length).forEach((a,i)=>rom[b+sl[i]]=a)});L.push(`Abilities: ${ALL.length-1} species (Vyglass and its ability excluded)`)}
  if(o.egg){let a=0x7b93dc,n=0,cur=[];const fl=()=>{samp(MV,cur.length).forEach((m,i)=>s(cur[i],m));n+=cur.length;cur=[]};
   for(;g(a)!=0xffff;a+=2){if(g(a)>=20000)fl();else cur.push(a)}fl();L.push(`Egg moves: ${n}`)}
