@@ -21,13 +21,14 @@ button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:va
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
 <small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
+<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.2</footer>
 </main>
 <script>
 const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
 const GIVE=[0x1a1799,0x2a651a,0x31a5df,0x333d4d,0x7c71c1,0x7d6d19,0x858814,0x85cbdb];
 const BALLS=[0x85423f,0x8545c2,0x8545f8];
 const SHOP=[[0x1698e4,0x1698fa,0x169910,0x169926,0x169b05,0x169b15],[0x88417e,0x88418e,0x88419e,0x8841ae,0x8841be,0x884200,0x88420b,0x884216,0x884221,0x88422c,0x884237],[0x3b68a0,0x3b68b0],[0x89e267],[0xec672d]];
-const PICK=[0x873ae8,0x873f9d,0x873fb8];
+const PICK=[0x873ae8,0x873f9d,0x873fb8],CMPS=[0x873b0d,0x873b18,0x873b23],VIEW=[0x861be0,0x861bf5,0x861c0a];
 const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c];
 const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes purchasable Pokémon)'],['starters','Randomize starters'],
 ['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
@@ -52,11 +53,12 @@ function randomize(rom,o,seed){
   let n=0;arr.forEach((len,a)=>{for(let k=0;k<len;k++){const q=a+4*k+2;if(SPS.has(g(q))){s(q,pick(SP));n++}}});
   let st=0;for(const a of STAT)if(rom[a]==0xb6&&SPS.has(g(a+1))){s(a+1,pick(SP));st++}
   L.push(`Wild encounter slots: ${n}, static encounters: ${st}`)}
- if(o.gift){let n=0;for(const a of GIVE)if(rom[a]==0x79&&SPS.has(g(a+1))){s(a+1,pick(SP));n++}
-  const pk=samp(SP,3);PICK.forEach((a,i)=>{if(rom[a]==0x16&&SPS.has(g(a+3))){s(a+3,pk[i]);if(rom[a+5]==0xa1)s(a+6,pk[i]);n++}});
+ if(o.gift){let n=0,pickLog='';for(const a of GIVE)if(rom[a]==0x79&&SPS.has(g(a+1))){s(a+1,pick(SP));n++}
+  const pk=samp(SP,3),OLD=[152,155,158],okp=PICK.every((a,i)=>rom[a]==0x16&&g(a+3)==OLD[i]&&rom[a+5]==0xa1&&g(a+6)==OLD[i])&&CMPS.every((a,i)=>rom[a]==0x21&&g(a+3)==OLD[i])&&VIEW.every((a,i)=>rom[a]==0x75&&g(a+1)==OLD[i]&&g(a+10)==OLD[i]);
+  if(okp){PICK.forEach((a,i)=>{s(a+3,pk[i]);s(a+6,pk[i]);n++});CMPS.forEach((a,i)=>s(a+3,pk[i]));VIEW.forEach((a,i)=>{s(a+1,pk[i]);s(a+10,pk[i])});pickLog=' [pick-one: '+pk.map(nm).join(', ')+']'}else pickLog=' [pick-one gift NOT patched: unexpected bytes]';
   let sh=0;SHOP.forEach(grp=>{if(!grp.every(a=>(rom[a]==0x16||rom[a]==0x21)&&SPS.has(g(a+3))))return;
    const old=[...new Set(grp.map(a=>g(a+3)))],nw=samp(SP,old.length);grp.forEach(a=>s(a+3,nw[old.indexOf(g(a+3))]));sh+=old.length});
-  L.push(`Gift Pokémon: ${n} (includes the level-20 pick-one gift) + ${sh} purchasable Pokémon; shop and menu text still show the old names`)}
+  L.push(`Gift Pokémon: ${n} (includes the level-20 pick-one gift) + ${sh} purchasable Pokémon; shop and menu text still show the old names${pickLog}`)}
  if(o.starters){const n=samp(SP,3),mp={1:n[0],7:n[1],4:n[2]};n.forEach((v,j)=>s(O.start+2*j,v));
   for(const b of BALLS){s(b+8,mp[g(b+8)]);s(b+13,mp[g(b+13)])}
   L.push('Starters (balls 1-3): '+n.map(nm).join(', ')+' (the ball descriptions still show the old names)')}
