@@ -17,11 +17,11 @@ button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:va
 <h1>Pokémon Clover Randomizer</h1>
 <p class="s">Supports Pokémon Clover v1.3 (.gba). Everything runs locally in your browser; the ROM is never uploaded.</p>
 <div class="c"><b>1. Choose your ROM</b><br><input type="file" id="f" accept=".gba"></div>
-<div class="c"><b>2. Options</b> <button class="g" id="all">Select / clear all</button><div id="ops"></div><small style="color:var(--mut)">Randomizing wild encounters, starters or gifts automatically disables the game's legendary anti-cheat check before the Hall of Fame.</small></div>
+<div class="c"><b>2. Options</b> <button class="g" id="all">Select / clear all</button><div id="ops"></div><small style="color:var(--mut)">Randomizing wild encounters, starters, gifts or Wonder Trades automatically disables the game's legendary anti-cheat check before the Hall of Fame.</small></div>
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
 <small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
-<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.3</footer>
+<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4</footer>
 </main>
 <script>
 const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
@@ -30,7 +30,7 @@ const BALLS=[0x85423f,0x8545c2,0x8545f8];
 const SHOP=[[0x1698e4,0x1698fa,0x169910,0x169926,0x169b05,0x169b15],[0x88417e,0x88418e,0x88419e,0x8841ae,0x8841be,0x884200,0x88420b,0x884216,0x884221,0x88422c,0x884237],[0x3b68a0,0x3b68b0],[0x89e267],[0xec672d]];
 const PICK=[0x873ae8,0x873f9d,0x873fb8],CMPS=[0x873b0d,0x873b18,0x873b23],VIEW=[0x861be0,0x861bf5,0x861c0a];
 const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c];
-const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes purchasable Pokémon)'],['starters','Randomize starters'],
+const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes purchasable Pokémon)'],['starters','Randomize starters'],['wt','Randomize Wonder Trade Pokémon (species only; levels, nicknames and items are kept)'],
 ['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
 ['egg','Randomize egg moves'],['abil','Randomize abilities (2 regular + 2 hidden slots)'],
 ['evo','Randomize evolutions (new targets, same triggers; no evolution loops)'],['stats','Randomize Pokémon stats (the six base stats are shuffled, total kept)'],
@@ -91,7 +91,8 @@ function randomize(rom,o,seed){
    if(f>3||ad.some(a=>!AS.has(g(a+4)))){skip.push(i);continue}ad.forEach(a=>mem.set(a,f))}
   let mv=0;mem.forEach((f,a)=>{if(!SPS.has(g(a+4)))return;s(a+4,pick(SP));if(f&1){const mo=a+(f&2?8:6),sl=[0,1,2,3].filter(j=>g(mo+2*j)>0&&g(mo+2*j)<720);samp(MV,sl.length).forEach((m,i)=>s(mo+2*sl[i],m));mv+=sl.length}});
   L.push(`Trainer Pokémon: ${mem.size}, custom moves: ${mv}, skipped invalid trainers: ${skip.length}`)}
- if(o.wild||o.starters||o.gift){let n=0;
+ if(o.wt){let n=0;for(let k=0;k<305;k++){const a=0xaa7afc+36*k+24,v=g(a);if(SPS.has(v&0x1ff)){s(a,(v&0xfe00)|pick(SP));n++}}L.push(`Wonder Trade Pokémon: ${n} of 305 entries`)}
+ if(o.wild||o.starters||o.gift||o.wt){let n=0;
   if(rom[0xeca5d7]==3)for(let a=0xeca4cc;a<0xeca640;a++)if(rom[a]==4&&u32(a+1)==0x08eca609){d.setUint32(a+1,0x08eca5d7,true);n++}
   L.push(n==14?'Legendary anti-cheat check disabled (14 species checks bypassed)':'WARNING: legendary anti-cheat check could not be patched ('+n+'/14 found)')}
  return L}
@@ -101,6 +102,7 @@ function check(r){
  const d=new DataView(r.buffer);if(d.getUint16(O.start,true)!=1||d.getUint16(O.start+2,true)!=7||d.getUint16(O.start+4,true)!=4)return'Starter table not found: this ROM is a different version or already randomized for starters.';
  if(!BALLS.every((b,i)=>r[b]==0x16&&d.getUint16(b+3,true)==i&&d.getUint16(b+8,true)==[1,7,4][i]))return'Starter ball scripts not found: this ROM is a different version.';
  if(d.getUint16(0x7b93dc,true)!=20001)return'Egg move table not found: this ROM is a different version.';
+ if(d.getUint32(0x297fec,true)!=0x08aa7afc)return'Wonder Trade table not found: this ROM is a different version.';
  return''}
 if(typeof document!=='undefined'&&document.getElementById('go')){
  const $=i=>document.getElementById(i);let rom=null;
