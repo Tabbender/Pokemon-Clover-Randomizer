@@ -21,7 +21,7 @@ button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:va
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
 <small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
-<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4.2</footer>
+<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4.3</footer>
 </main>
 <script>
 const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
@@ -29,7 +29,7 @@ const GIVE=[0x1a1799,0x2a651a,0x31a5df,0x333d4d,0x7c71c1,0x7d6d19,0x858814,0x85c
 const BALLS=[0x85423f,0x8545c2,0x8545f8];
 const SHOP=[[0x1698e4,0x1698fa,0x169910,0x169926,0x169b05,0x169b15],[0x88417e,0x88418e,0x88419e,0x8841ae,0x8841be,0x884200,0x88420b,0x884216,0x884221,0x88422c,0x884237],[0x3b68a0,0x3b68b0],[0x89e267],[0xec672d]];
 const PICK=[0x873ae8,0x873f9d,0x873fb8],CMPS=[0x873b0d,0x873b18,0x873b23],VIEW=[0x861be0,0x861bf5,0x861c0a];
-const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c,0x7f4820,0x7f60fb,0x86b571,0x8e0671,0x8e290a,0x887fde],TOTEM=[0xecce5f,0xecce95];
+const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c,0x7f4820,0x7f60fb,0x86b571,0x8e0671,0x8e290a,0x887fde,0xecce5f,0xecce95,0x294b40,0x5049ed,0xafd9f1,0xf442c0,0xf4431c,0xf44371,0xfd6f68,0xfe1a05,0xfe1a55,0xfe1ca7,0xfe1e21,0xcdea0c,0xed2bda,0xed2bc3,0x8a99ea,0x2c0271,0x2b8f7d,0x16a046,0x28c4a0,0x2c0354,0x2c032c];
 const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes purchasable Pokémon)'],['starters','Randomize starters'],['wt','Randomize Wonder Trade Pokémon (species only)'],
 ['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
 ['egg','Randomize egg moves'],['abil','Randomize abilities (2 regular + 2 hidden slots)'],
@@ -51,13 +51,28 @@ function randomize(rom,o,seed){
  if(o.wild){const arr=new Map();
   for(let i=0;i<161;i++){const hd=O.wild+20*i;[12,5,5,10].forEach((n,k)=>{const p=u32(hd+4+4*k);if(!p)return;const w=u32(p-0x08000000+4)-0x08000000;if(w<0||w>=rom.length)return;arr.set(w,Math.max(arr.get(w)||0,n))})}
   let n=0;arr.forEach((len,a)=>{for(let k=0;k<len;k++){const q=a+4*k+2;if(SPS.has(g(q))){s(q,pick(SP));n++}}});
-  let st=0,cr=0,tm=0;
-  for(const a of STAT.concat(TOTEM))if(rom[a]==0xb6&&SPS.has(g(a+1))){const old=g(a+1),nw=pick(SP);s(a+1,nw);st++;
-   for(let b=a-40;b<a+120;b++)if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}
-   if(TOTEM.includes(a)){const mp=[0,1,2,3].map(k=>a+6+5*k).filter((q,k)=>rom[q]==0x16&&rom[q+1]==k&&rom[q+2]==0x80&&g(q+3)>=1&&g(q+3)<720);
-    samp(MV,mp.length).forEach((m,i)=>s(mp[i]+3,m));tm+=mp.length}}
+  let st=0,cr=0,cm=0;const grp=new Map();
+  for(const a of STAT)if(rom[a]==0xb6&&SPS.has(g(a+1))){const old=g(a+1),key=old+':'+rom[a+3]+':'+g(a+4);
+   if(!grp.has(key))grp.set(key,pick(SP));const nw=grp.get(key);s(a+1,nw);st++;
+   for(let b=a-100;b<a+160;b++)if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}}
+  const perOld=new Map();grp.forEach((nw,key)=>{const old=+key.split(':')[0];perOld.set(old,perOld.has(old)?-1:nw)});
+  perOld.forEach((nw,old)=>{if(nw>0)for(let b=0xfe19c0;b<0xfe1e80;b++)if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}});
+  let roam='';
+  if(rom[0x141caa]==0x90&&rom[0x141cb4]==0x90&&rom[0x141cb8]==0x90&&rom[0x141cab]==0x26&&rom[0x141cb5]==0x26&&rom[0x141cb9]==0x26){
+   const rs=pick(SP.filter(x=>x<=255));[0x141caa,0x141cb4,0x141cb8].forEach(a=>rom[a]=rs);
+   const mp=new Map([[144,rs]]);if(grp.has('145:60:107'))mp.set(145,grp.get('145:60:107'));if(grp.has('146:50:0'))mp.set(146,grp.get('146:50:0'));
+   for(let b=0x732a00;b<0x732e00;b++)mp.forEach((nw,old)=>{
+    if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}
+    else if(rom[b]==0x75&&g(b+1)==old&&rom[b+3]<40&&rom[b+4]<40)s(b+1,nw);
+    else if(rom[b]==0x16&&rom[b+1]==4&&rom[b+2]==0x80&&g(b+3)==old)s(b+3,nw)});
+   roam=', roaming Pokémon: '+nm(rs)}else roam=', roamer NOT patched (unexpected code)';
+  for(let i=0;i<rom.length-3;i++)if(rom[i]==0x25&&rom[i+1]==0x40&&rom[i+2]==1){let blk=-1;
+   for(let k=i-1;k>i-140&&k>0;k--)if(rom[k]==0x16&&rom[k+1]==0&&rom[k+2]==0x80&&rom[k+5]==0x16&&rom[k+6]==1&&rom[k+7]==0x80){blk=k;break}
+   if(blk<0||blk==0xefeca6)continue;
+   const q=[0,1,2,3].map(j=>blk+5*j).filter((a,j)=>rom[a]==0x16&&rom[a+1]==j&&rom[a+2]==0x80&&g(a+3)>=1&&g(a+3)<720);
+   samp(MV,q.length).forEach((m,j)=>s(q[j]+3,m));cm+=q.length}
   let gr=0;for(let k=0;k<80;k++){const a=0xcf8ce8+4*k;if(g(a)>=1&&g(a)<=100&&SPS.has(g(a+2))){s(a+2,pick(SP));gr++}}
-  L.push(`Wild encounter slots: ${n}, static encounters: ${st} (incl. 2 totems with ${tm} scripted moves, ${cr} cry commands), hidden grotto Pokémon: ${gr}`)}
+  L.push(`Wild encounter slots: ${n}, static encounters: ${st} (${cm} scripted boss/legendary moves, ${cr} cry commands), hidden grotto Pokémon: ${gr}${roam}`)}
  if(o.gift){let n=0,pickLog='';for(const a of GIVE)if(rom[a]==0x79&&SPS.has(g(a+1))){s(a+1,pick(SP));n++}
   const pk=samp(SP,3),OLD=[152,155,158],okp=PICK.every((a,i)=>rom[a]==0x16&&g(a+3)==OLD[i]&&rom[a+5]==0xa1&&g(a+6)==OLD[i])&&CMPS.every((a,i)=>rom[a]==0x21&&g(a+3)==OLD[i])&&VIEW.every((a,i)=>rom[a]==0x75&&g(a+1)==OLD[i]&&g(a+10)==OLD[i]);
   if(okp){PICK.forEach((a,i)=>{s(a+3,pk[i]);s(a+6,pk[i]);n++});CMPS.forEach((a,i)=>s(a+3,pk[i]));VIEW.forEach((a,i)=>{s(a+1,pk[i]);s(a+10,pk[i])});pickLog=' [pick-one: '+pk.map(nm).join(', ')+']'}else pickLog=' [pick-one gift NOT patched: unexpected bytes]';
@@ -82,7 +97,31 @@ function randomize(rom,o,seed){
   L.push(`Tutors: ${sites.length} tutor scripts remapped (${M.length} moves). Every Pokémon that could learn an old tutor move can learn its replacement; tutor dialogue still names the old moves`)}
  if(o.abil){ALL.forEach(sp=>{if(sp==VY)return;const b=O.bs+28*sp,sl=[22,23,26,27].filter(x=>x==22||rom[b+x]);samp(AB,sl.length).forEach((a,i)=>rom[b+sl[i]]=a)});L.push(`Abilities: ${ALL.length-1} species (Vyglass and its ability excluded)`)}
  if(o.egg){let a=0x7b93dc,n=0,cur=[];const fl=()=>{samp(MV,cur.length).forEach((m,i)=>s(cur[i],m));n+=cur.length;cur=[]};
-  for(;g(a)!=0xffff;a+=2){if(g(a)>=20000)fl();else cur.push(a)}fl();let hm=0;for(let a=0xee80ac;g(a)>=1&&g(a)<412;a+=6){s(a+4,pick(MV));hm++}L.push(`Egg moves: ${n} + ${hm} hidden item-based egg moves`)}
+  for(;g(a)!=0xffff;a+=2){if(g(a)>=20000)fl();else cur.push(a)}fl();let hm=0;for(let a=0xee80ac;g(a)>=1&&g(a)<412;a+=6){s(a+4,pick(MV));hm++}
+  let npc='';
+  {const SITE=[0x0f,0x00,0xee,0x82,0x6f,0x08,0x09,0x05,0x21,0x0d,0x80,0x00,0x00,0x06,0x01,0xe3,0x82,0x6f,0x08];
+   if(SITE.every((v,k)=>rom[0x6f82bc+k]==v)){
+    const lists=[];let q=0x7b93dc,cur=null;for(;g(q)!=0xffff;q+=2){const v=g(q);if(v>=20000){cur={sp:v-20000,mv:[]};lists.push(cur)}else if(cur)cur.mv.push(v)}
+    const E=t=>[...t].map(c=>c>='A'&&c<='Z'?0xBB+c.charCodeAt(0)-65:c>='a'&&c<='z'?0xD5+c.charCodeAt(0)-97:c==' '?0:c=='.'?0xAD:c==','?0xB8:c==':'?0xF0:c=='-'?0xAE:0xAC);
+    const mname=m=>{const o=0xf46858+13*m,r=[];for(let k=0;k<12&&rom[o+k]!=0xff;k++)r.push(rom[o+k]);return r};
+    const head='Also, since you have egg moves randomized, here are all the regular egg moves it can learn with your seed:'.split(' ').map(w=>E(w));
+    const mk=mv=>{const toks=head.concat(mv.map((m,i)=>mname(m).concat([i==mv.length-1?0xAD:0xB8])));const lines=[];let cl=[],len=0;
+     toks.forEach(t=>{if(cl.length&&len+1+t.length>34){lines.push(cl);cl=[];len=0}if(cl.length){cl.push(0);len++}cl.push(...t);len+=t.length});if(cl.length)lines.push(cl);
+     const out=[];lines.forEach((ln,i)=>{if(i)out.push(i==1?0xFE:0xFA);out.push(...ln)});out.push(0xFF);return out};
+    const items=lists.filter(x=>x.mv.length&&x.sp>=1&&x.sp<412).map(x=>({sp:x.sp,t:mk(x.mv)}));
+    const tA=[];let t0=0x6f82ee;while(rom[t0]!=0xfb)tA.push(rom[t0++]);tA.push(0xFF);const tC=[];for(t0++;rom[t0]!=0xff;t0++)tC.push(rom[t0]);tC.push(0xFF);
+    const need=tA.length+tC.length+items.reduce((a,x)=>a+x.t.length,0)+13*items.length+16+11*items.length+8+13+64;
+    let bs=-1,bl=0;for(let i=0;i<rom.length;){if(rom[i]==0xff){let j=i;while(j<rom.length&&rom[j]==0xff)j++;if(j-i>bl){bl=j-i;bs=i}i=j}else i++}
+    const base=(bs+3)&~3;
+    if(bl-(base-bs)>=need){let pos=base;const w=b=>{const a0=pos;b.forEach(v=>rom[pos++]=v);return a0};const P=a=>[a&255,(a>>8)&255,(a>>16)&255,8];
+     const aA=w(tA),aC=w(tC);items.forEach(x=>x.a=w(x.t));
+     const nI=items.length,M=pos,labelC=M+8+11*nI,H=labelC+13;
+     const code=[0x0f,0,...P(aA),0x09,0x04];items.forEach((x,i)=>code.push(0x21,0,0x80,x.sp&255,x.sp>>8,0x06,0x01,...P(H+13*i)));
+     code.push(0x0f,0,...P(aC),0x09,0x05,0x05,...P(0x6f82c4));items.forEach(x=>code.push(0x0f,0,...P(x.a),0x09,0x04,0x05,...P(labelC)));
+     w(code);[0x05,...P(M),0,0,0].forEach((v,k)=>rom[0x6f82bc+k]=v);npc=`, egg-move NPC lists for ${nI} species (${pos-base} bytes of free space used)`}
+    else npc=', egg-move NPC NOT patched (not enough free space)'}
+   else npc=', egg-move NPC NOT patched (unexpected script)'}
+  L.push(`Egg moves: ${n} + ${hm} hidden item-based egg moves${npc}`)}
  if(o.evo){const E=0x259754,to=new Map(),sl=[];
   for(const sp of ALL)for(let k=0;k<5;k++){const a=E+40*sp+8*k;if(SPS.has(g(a+4)))sl.push([sp,a])}
   const reach=(f,x)=>{const st=[f],sn=new Set();while(st.length){const c=st.pop();if(c==x)return true;if(sn.has(c))continue;sn.add(c);(to.get(c)||[]).forEach(y=>st.push(y))}return false};
