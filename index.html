@@ -21,7 +21,7 @@ button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:va
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
 <small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
-<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4.1</footer>
+<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4.2</footer>
 </main>
 <script>
 const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
@@ -29,7 +29,7 @@ const GIVE=[0x1a1799,0x2a651a,0x31a5df,0x333d4d,0x7c71c1,0x7d6d19,0x858814,0x85c
 const BALLS=[0x85423f,0x8545c2,0x8545f8];
 const SHOP=[[0x1698e4,0x1698fa,0x169910,0x169926,0x169b05,0x169b15],[0x88417e,0x88418e,0x88419e,0x8841ae,0x8841be,0x884200,0x88420b,0x884216,0x884221,0x88422c,0x884237],[0x3b68a0,0x3b68b0],[0x89e267],[0xec672d]];
 const PICK=[0x873ae8,0x873f9d,0x873fb8],CMPS=[0x873b0d,0x873b18,0x873b23],VIEW=[0x861be0,0x861bf5,0x861c0a];
-const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c];
+const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c,0x7f4820,0x7f60fb,0x86b571,0x8e0671,0x8e290a,0x887fde],TOTEM=[0xecce5f,0xecce95];
 const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes purchasable Pokémon)'],['starters','Randomize starters'],['wt','Randomize Wonder Trade Pokémon (species only)'],
 ['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
 ['egg','Randomize egg moves'],['abil','Randomize abilities (2 regular + 2 hidden slots)'],
@@ -51,8 +51,13 @@ function randomize(rom,o,seed){
  if(o.wild){const arr=new Map();
   for(let i=0;i<161;i++){const hd=O.wild+20*i;[12,5,5,10].forEach((n,k)=>{const p=u32(hd+4+4*k);if(!p)return;const w=u32(p-0x08000000+4)-0x08000000;if(w<0||w>=rom.length)return;arr.set(w,Math.max(arr.get(w)||0,n))})}
   let n=0;arr.forEach((len,a)=>{for(let k=0;k<len;k++){const q=a+4*k+2;if(SPS.has(g(q))){s(q,pick(SP));n++}}});
-  let st=0;for(const a of STAT)if(rom[a]==0xb6&&SPS.has(g(a+1))){s(a+1,pick(SP));st++}
-  L.push(`Wild encounter slots: ${n}, static encounters: ${st}`)}
+  let st=0,cr=0,tm=0;
+  for(const a of STAT.concat(TOTEM))if(rom[a]==0xb6&&SPS.has(g(a+1))){const old=g(a+1),nw=pick(SP);s(a+1,nw);st++;
+   for(let b=a-40;b<a+120;b++)if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}
+   if(TOTEM.includes(a)){const mp=[0,1,2,3].map(k=>a+6+5*k).filter((q,k)=>rom[q]==0x16&&rom[q+1]==k&&rom[q+2]==0x80&&g(q+3)>=1&&g(q+3)<720);
+    samp(MV,mp.length).forEach((m,i)=>s(mp[i]+3,m));tm+=mp.length}}
+  let gr=0;for(let k=0;k<80;k++){const a=0xcf8ce8+4*k;if(g(a)>=1&&g(a)<=100&&SPS.has(g(a+2))){s(a+2,pick(SP));gr++}}
+  L.push(`Wild encounter slots: ${n}, static encounters: ${st} (incl. 2 totems with ${tm} scripted moves, ${cr} cry commands), hidden grotto Pokémon: ${gr}`)}
  if(o.gift){let n=0,pickLog='';for(const a of GIVE)if(rom[a]==0x79&&SPS.has(g(a+1))){s(a+1,pick(SP));n++}
   const pk=samp(SP,3),OLD=[152,155,158],okp=PICK.every((a,i)=>rom[a]==0x16&&g(a+3)==OLD[i]&&rom[a+5]==0xa1&&g(a+6)==OLD[i])&&CMPS.every((a,i)=>rom[a]==0x21&&g(a+3)==OLD[i])&&VIEW.every((a,i)=>rom[a]==0x75&&g(a+1)==OLD[i]&&g(a+10)==OLD[i]);
   if(okp){PICK.forEach((a,i)=>{s(a+3,pk[i]);s(a+6,pk[i]);n++});CMPS.forEach((a,i)=>s(a+3,pk[i]));VIEW.forEach((a,i)=>{s(a+1,pk[i]);s(a+10,pk[i])});pickLog=' [pick-one: '+pk.map(nm).join(', ')+']'}else pickLog=' [pick-one gift NOT patched: unexpected bytes]';
@@ -102,6 +107,7 @@ function check(r){
  const d=new DataView(r.buffer);if(d.getUint16(O.start,true)!=1||d.getUint16(O.start+2,true)!=7||d.getUint16(O.start+4,true)!=4)return'Starter table not found: this ROM is a different version or already randomized for starters.';
  if(!BALLS.every((b,i)=>r[b]==0x16&&d.getUint16(b+3,true)==i&&d.getUint16(b+8,true)==[1,7,4][i]))return'Starter ball scripts not found: this ROM is a different version.';
  if(d.getUint16(0x7b93dc,true)!=20001)return'Egg move table not found: this ROM is a different version.';
+ if(d.getUint16(0xcf8ce8,true)!=30||d.getUint16(0xcf8cea,true)!=12)return'Hidden grotto table not found: this ROM is a different version.';
  if(d.getUint16(0xee80ac,true)!=1)return'Hidden egg move table not found: this ROM is a different version.';
  if(d.getUint32(0x297fec,true)!=0x08aa7afc)return'Wonder Trade table not found: this ROM is a different version.';
  return''}
