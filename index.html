@@ -21,7 +21,7 @@ button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:va
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
 <small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
-<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4</footer>
+<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4.1</footer>
 </main>
 <script>
 const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
@@ -34,7 +34,7 @@ const OPTS=[['wild','Randomize wild encounters (also includes stationary encount
 ['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
 ['egg','Randomize egg moves'],['abil','Randomize abilities (2 regular + 2 hidden slots)'],
 ['evo','Randomize evolutions (new targets, same triggers; no evolution loops)'],['stats','Randomize Pokémon stats (the six base stats are shuffled, total kept)'],
-['ptype','Randomize Pokémon types'],['mtype','Randomize move types (damaging moves)'],['trainer','Randomize trainer Pokémon (and their moves when manually set)']];
+['ptype','Randomize Pokémon types'],['mtype','Randomize move types'],['trainer','Randomize trainer Pokémon (and their moves when manually set)']];
 function randomize(rom,o,seed){
  const d=new DataView(rom.buffer),g=a=>d.getUint16(a,true),s=(a,v)=>d.setUint16(a,v,true),u32=a=>d.getUint32(a,true);
  let h=2166136261;for(const c of String(seed)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
@@ -47,7 +47,7 @@ function randomize(rom,o,seed){
  for(let a=1;a<255;a++)if(a!=78&&!VYA.includes(a))AB.push(a);
  const SPS=new Set(SP),L=[],ty=new Set(),nm=i=>{let r='';for(let k=0;k<10;k++){const c=rom[O.names+11*i+k];if(c==255)break;r+=c>=0xBB&&c<=0xD4?String.fromCharCode(65+c-0xBB):c>=0xD5&&c<=0xEE?String.fromCharCode(97+c-0xD5):'?'}return r};
  for(let i=1;i<720;i++)ty.add(rom[O.mv+12*i+2]);ALL.forEach(p=>{ty.add(rom[O.bs+28*p+6]);ty.add(rom[O.bs+28*p+7])});
- const T=[...ty].filter(x=>x<32&&x!=9);
+ const T=[...ty].filter(x=>x<32);
  if(o.wild){const arr=new Map();
   for(let i=0;i<161;i++){const hd=O.wild+20*i;[12,5,5,10].forEach((n,k)=>{const p=u32(hd+4+4*k);if(!p)return;const w=u32(p-0x08000000+4)-0x08000000;if(w<0||w>=rom.length)return;arr.set(w,Math.max(arr.get(w)||0,n))})}
   let n=0;arr.forEach((len,a)=>{for(let k=0;k<len;k++){const q=a+4*k+2;if(SPS.has(g(q))){s(q,pick(SP));n++}}});
@@ -77,7 +77,7 @@ function randomize(rom,o,seed){
   L.push(`Tutors: ${sites.length} tutor scripts remapped (${M.length} moves). Every Pokémon that could learn an old tutor move can learn its replacement; tutor dialogue still names the old moves`)}
  if(o.abil){ALL.forEach(sp=>{if(sp==VY)return;const b=O.bs+28*sp,sl=[22,23,26,27].filter(x=>x==22||rom[b+x]);samp(AB,sl.length).forEach((a,i)=>rom[b+sl[i]]=a)});L.push(`Abilities: ${ALL.length-1} species (Vyglass and its ability excluded)`)}
  if(o.egg){let a=0x7b93dc,n=0,cur=[];const fl=()=>{samp(MV,cur.length).forEach((m,i)=>s(cur[i],m));n+=cur.length;cur=[]};
-  for(;g(a)!=0xffff;a+=2){if(g(a)>=20000)fl();else cur.push(a)}fl();L.push(`Egg moves: ${n}`)}
+  for(;g(a)!=0xffff;a+=2){if(g(a)>=20000)fl();else cur.push(a)}fl();let hm=0;for(let a=0xee80ac;g(a)>=1&&g(a)<412;a+=6){s(a+4,pick(MV));hm++}L.push(`Egg moves: ${n} + ${hm} hidden item-based egg moves`)}
  if(o.evo){const E=0x259754,to=new Map(),sl=[];
   for(const sp of ALL)for(let k=0;k<5;k++){const a=E+40*sp+8*k;if(SPS.has(g(a+4)))sl.push([sp,a])}
   const reach=(f,x)=>{const st=[f],sn=new Set();while(st.length){const c=st.pop();if(c==x)return true;if(sn.has(c))continue;sn.add(c);(to.get(c)||[]).forEach(y=>st.push(y))}return false};
@@ -85,7 +85,7 @@ function randomize(rom,o,seed){
   L.push(`Evolutions: ${sl.length}`)}
  if(o.stats){ALL.forEach(sp=>{const b=O.bs+28*sp;samp([0,1,2,3,4,5].map(i=>rom[b+i]),6).forEach((v,i)=>rom[b+i]=v)});L.push('Base stats shuffled')}
  if(o.ptype){ALL.forEach(sp=>{const b=O.bs+28*sp+6,mono=rom[b]==rom[b+1],t1=pick(T);let t2=t1;if(!mono)do t2=pick(T);while(t2==t1);rom[b]=t1;rom[b+1]=t2});L.push('Pokémon types randomized')}
- if(o.mtype){let n=0;for(let m=1;m<720;m++){const b=O.mv+12*m;if(m!=165&&rom[b+1]>0&&rom[b+2]!=9){rom[b+2]=pick(T);n++}}L.push(`Move types: ${n}`)}
+ if(o.mtype){let n=0;for(let m=1;m<720;m++){const b=O.mv+12*m;if(m!=165){rom[b+2]=pick(T);n++}}L.push(`Move types: ${n}`)}
  if(o.trainer){const mem=new Map(),skip=[],AS=new Set(ALL);
   for(let i=0;i<743;i++){const e=O.tr+40*i,f=rom[e],sz=u32(e+32),p=u32(e+36)-0x08000000,es=f&1?16:8,ad=[];for(let k=0;k<sz;k++)ad.push(p+k*es);
    if(f>3||ad.some(a=>!AS.has(g(a+4)))){skip.push(i);continue}ad.forEach(a=>mem.set(a,f))}
@@ -102,6 +102,7 @@ function check(r){
  const d=new DataView(r.buffer);if(d.getUint16(O.start,true)!=1||d.getUint16(O.start+2,true)!=7||d.getUint16(O.start+4,true)!=4)return'Starter table not found: this ROM is a different version or already randomized for starters.';
  if(!BALLS.every((b,i)=>r[b]==0x16&&d.getUint16(b+3,true)==i&&d.getUint16(b+8,true)==[1,7,4][i]))return'Starter ball scripts not found: this ROM is a different version.';
  if(d.getUint16(0x7b93dc,true)!=20001)return'Egg move table not found: this ROM is a different version.';
+ if(d.getUint16(0xee80ac,true)!=1)return'Hidden egg move table not found: this ROM is a different version.';
  if(d.getUint32(0x297fec,true)!=0x08aa7afc)return'Wonder Trade table not found: this ROM is a different version.';
  return''}
 if(typeof document!=='undefined'&&document.getElementById('go')){
