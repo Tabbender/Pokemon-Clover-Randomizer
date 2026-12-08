@@ -15,26 +15,78 @@ button.g{background:none;color:var(--acc);border:1px solid var(--acc);padding:5p
 button:disabled{opacity:.45;cursor:not-allowed}#st{white-space:pre-wrap;color:var(--mut);margin-top:10px}
 </style></head><body><main>
 <h1>Pokémon Clover Randomizer</h1>
-<p class="s">Supports Pokémon Clover v1.3 (.gba). Everything runs locally in your browser; the ROM is never uploaded.</p>
+<p class="s">Supports the Pokémon Clover ROM (.gba). Everything runs locally in your browser; the ROM is never uploaded.</p>
 <div class="c"><b>1. Choose your ROM</b><br><input type="file" id="f" accept=".gba"></div>
 <div class="c"><b>2. Options</b> <button class="g" id="all">Select / clear all</button><div id="ops"></div><small style="color:var(--mut)">Randomizing wild encounters, starters, gifts or Wonder Trades automatically disables the game's legendary anti-cheat check before the Hall of Fame.</small></div>
 <div class="c"><b>3. Seed</b> <input type="text" id="seed"> <button class="g" id="rs">New</button><br>
-<small style="color:var(--mut)">The same seed and options always give the same ROM.</small></div>
+<small style="color:var(--mut)">The same seed and options always give the same ROM. The randomized game's title screen shows the randomizer version and the seed.</small></div>
 <button id="go" disabled>Randomize and download</button><div id="st"></div>
-<footer style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem">Pokémon Clover Randomizer v1.4.4</footer>
+<p class="s" style="margin-top:18px">Found a bug, like a crash or something not being randomized properly? Please report it to <b>Tabbender</b> on Discord.</p>
+<footer id="ft" style="margin-top:28px;text-align:center;color:var(--mut);font-size:.85rem"></footer>
 </main>
 <script>
 const O={names:0x245ee0,bs:0x254784,wild:0x2cd614,start:0x3f5d2c,ls:0x25d7b4,tm:0x45a80c,tm2:0x45a5a4,tut:0xb50000,tr:0x23eac8,mv:0xf44698};
 const GIVE=[0x1a1799,0x2a651a,0x31a5df,0x333d4d,0x7c71c1,0x7d6d19,0x858814,0x85cbdb];
 const BALLS=[0x85423f,0x8545c2,0x8545f8];
 const SHOP=[[0x1698e4,0x1698fa,0x169910,0x169926,0x169b05,0x169b15],[0x88417e,0x88418e,0x88419e,0x8841ae,0x8841be,0x884200,0x88420b,0x884216,0x884221,0x88422c,0x884237],[0x3b68a0,0x3b68b0],[0x89e267],[0xec672d]];
+const EGGS=[0x284c21,0xfac81c],EGGSELL=[0xaa100a,0xaa1013,0xaa101c,0xaa1025],TRADES=0xf6e2f4,NTRADES=14;
 const PICK=[0x873ae8,0x873f9d,0x873fb8],CMPS=[0x873b0d,0x873b18,0x873b23],VIEW=[0x861be0,0x861bf5,0x861c0a];
 const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c,0x7f4820,0x7f60fb,0x86b571,0x8e0671,0x8e290a,0x887fde,0xecce5f,0xecce95,0x294b40,0x5049ed,0xafd9f1,0xf442c0,0xf4431c,0xf44371,0xfd6f68,0xfe1a05,0xfe1a55,0xfe1ca7,0xfe1e21,0xcdea0c,0xed2bda,0xed2bc3,0x8a99ea,0x2c0271,0x2b8f7d,0x16a046,0x28c4a0,0x2c0354,0x2c032c,0x7f23e0,0xfd5d54];
-const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes purchasable Pokémon)'],['starters','Randomize starters'],['wt','Randomize Wonder Trade Pokémon (species only)'],
+const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes eggs, in-game trades and purchasable Pokémon)'],['starters','Randomize starters'],['wt','Randomize Wonder Trade Pokémon (species only)'],
 ['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
 ['egg','Randomize egg moves'],['abil','Randomize abilities (2 regular + 2 hidden slots)'],
 ['evo','Randomize evolutions (new targets, same triggers; no evolution loops)'],['stats','Randomize Pokémon stats (the six base stats are shuffled, total kept)'],
 ['ptype','Randomize Pokémon types'],['mtype','Randomize move types'],['trainer','Randomize trainer Pokémon (and their moves when manually set)']];
+/* ===== Title screen: show the randomizer version and seed =====
+   The splash screen (BG0, 4bpp tiles + 32x32 tilemap, both LZ77) has a blank area at the top right (tile columns 23-29, rows 0-3).
+   Text is drawn with the tiny 3x5 font below (3 columns, 6 rows per glyph; leftmost pixel = bit 2; drawn for this tool). */
+const VERSION='1.4.5';
+const FONT35={" ":[0,0,0,0,0,0],"0":[7,5,5,5,7,0],"1":[2,6,2,2,7,0],"2":[6,1,2,4,7,0],"3":[6,1,2,1,6,0],"4":[5,5,7,1,1,0],"5":[7,4,6,1,6,0],"6":[3,4,7,5,7,0],"7":[7,1,2,2,2,0],"8":[7,5,7,5,7,0],"9":[7,5,7,1,6,0],"A":[2,5,7,5,5,0],"B":[6,5,6,5,6,0],"C":[3,4,4,4,3,0],"D":[6,5,5,5,6,0],"E":[7,4,6,4,7,0],"F":[7,4,6,4,4,0],"G":[3,4,5,5,3,0],"H":[5,5,7,5,5,0],"I":[7,2,2,2,7,0],"J":[1,1,1,5,2,0],"K":[5,5,6,5,5,0],"L":[4,4,4,4,7,0],"M":[5,7,7,5,5,0],"N":[6,5,5,5,5,0],"O":[2,5,5,5,2,0],"P":[6,5,6,4,4,0],"Q":[2,5,5,7,3,0],"R":[6,5,6,5,5,0],"S":[3,4,2,1,6,0],"T":[7,2,2,2,2,0],"U":[5,5,5,5,7,0],"V":[5,5,5,5,2,0],"W":[5,5,7,7,5,0],"X":[5,5,2,5,5,0],"Y":[5,5,2,2,2,0],"Z":[7,1,2,4,7,0],"a":[0,3,1,3,7,0],"b":[4,4,6,5,6,0],"c":[0,3,4,4,3,0],"d":[1,1,3,5,3,0],"e":[0,3,7,4,3,0],"f":[3,4,7,4,4,0],"g":[0,3,5,3,1,6],"h":[4,4,6,5,5,0],"i":[2,0,2,2,2,0],"j":[1,0,1,1,5,2],"k":[4,4,5,6,5,0],"l":[6,2,2,2,3,0],"m":[0,7,7,5,5,0],"n":[0,6,5,5,5,0],"o":[0,2,5,5,2,0],"p":[0,6,5,6,4,4],"q":[0,3,5,3,1,1],"r":[0,3,4,4,4,0],"s":[0,3,6,1,6,0],"t":[2,7,2,2,3,0],"u":[0,5,5,5,3,0],"v":[0,5,5,5,2,0],"w":[0,5,5,7,7,0],"x":[0,5,2,2,5,0],"y":[0,5,5,3,1,6],"z":[0,7,2,4,7,0],".":[0,0,0,0,2,0],",":[0,0,0,2,2,4],":":[0,2,0,2,0,0],";":[0,2,0,2,2,4],"-":[0,0,7,0,0,0],"_":[0,0,0,0,0,7],"!":[2,2,2,0,2,0],"?":[6,1,2,0,2,0],"/":[1,1,2,4,4,0],"'":[2,2,0,0,0,0],"(":[2,4,4,4,2,0],")":[2,1,1,1,2,0],"+":[0,2,7,2,0,0],"=":[0,7,0,7,0,0],"*":[0,5,2,5,0,0],"#":[5,7,5,7,5,0],"~":[0,0,3,6,0,0],"@":[2,5,7,4,3,0],"&":[2,5,2,5,3,0],"%":[5,1,2,4,5,0],"$":[3,6,2,3,6,0],"<":[1,2,4,2,1,0],">":[4,2,1,2,4,0],"[":[6,4,4,4,6,0],"]":[3,1,1,1,3,0],"\"":[5,5,0,0,0,0],"|":[2,2,2,2,2,0],"é":[1,3,7,4,3,0]};
+function lzDec(r,a){ /* standard GBA LZ77 (type 0x10) -> Uint8Array, or null if the data is not valid */
+ if(r[a]!=0x10)return null;const n=r[a+1]|r[a+2]<<8|r[a+3]<<16;if(n<1||n>0x20000)return null;
+ const o=new Uint8Array(n);let i=0,p=a+4;
+ while(i<n){if(p>=r.length)return null;const f=r[p++];for(let b=7;b>=0&&i<n;b--){
+  if(f>>b&1){if(p+1>=r.length)return null;const c=r[p++],e=r[p++],len=(c>>4)+3,dist=((c&15)<<8|e)+1;if(dist>i)return null;for(let k=0;k<len&&i<n;k++){o[i]=o[i-dist];i++}}
+  else{if(p>=r.length)return null;o[i++]=r[p++]}}}
+ return o}
+function lzEnc(src){ /* GBA LZ77 encoder; never uses distance 1 (the BIOS VRAM decompressor cannot handle it); padded to 4 bytes */
+ const n=src.length,out=[0x10,n&255,n>>8&255,n>>16&255];let i=0;
+ while(i<n){const fi=out.length;out.push(0);let fl=0;
+  for(let b=0;b<8&&i<n;b++){let bl=0,bd=0;const mx=Math.min(18,n-i);
+   for(let d=2;d<=Math.min(4096,i);d++){let l=0;while(l<mx&&src[i+l]==src[i-d+l])l++;if(l>bl){bl=l;bd=d;if(l==mx)break}}
+   if(bl>=3){fl|=0x80>>b;out.push((bl-3)<<4|(bd-1)>>8,(bd-1)&255);i+=bl}else out.push(src[i++])}
+  out[fi]=fl}
+ while(out.length&3)out.push(0);return Uint8Array.from(out)}
+function patchTitle(rom,seed){
+ const u32=a=>(rom[a]|rom[a+1]<<8|rom[a+2]<<16|rom[a+3]<<24)>>>0,sum=(a,n)=>{let t=0;for(let i=0;i<n;i+=4)t=(t+u32(a+i))>>>0;return t};
+ const put=(a,v)=>{rom[a]=v&255;rom[a+1]=v>>>8&255;rom[a+2]=v>>>16&255;rom[a+3]=v>>>24&255};
+ const TP=0x55cf90,MP=0x55dd00,PAL=0x08402260,POOL=0xec610,CHK=0x8cdc5c,bad='WARNING: title screen not patched (';
+ /* The game checks this screen's graphics (code at 0x8cdbe2, called from the splash screen): the sum of the three graphics pointers at 0xec610 must equal
+    the value at 0x8cdc60, and the first 16 bytes of the tile data (at the address stored at 0x8cdc64) must sum to the value at 0x8cdc68. If not, the game resets.
+    Only patch if the ROM is exactly as expected; the expected values are then updated to match the new graphics. */
+ if(u32(POOL)!=0x08000000+TP||u32(POOL+4)!=0x08000000+MP||u32(POOL+8)!=PAL)return bad+'graphics pointers not as expected)';
+ if(u32(CHK)!=0x080ec610||u32(CHK+4)!=sum(POOL,12)||u32(CHK+8)!=0x08000000+TP||u32(CHK+12)!=sum(TP,16))return bad+'integrity check not as expected)';
+ const T=lzDec(rom,TP),M=lzDec(rom,MP);if(!T||!M||T.length!=0x1a00||M.length!=0x800)return bad+'graphics not as expected)';
+ const C0=23,NC=7,NR=4,W=NC*8,H=NR*8,ent=(ty,k)=>(ty*32+C0+k)*2;
+ for(let ty=0;ty<NR;ty++)for(let k=0;k<NC;k++){const e=ent(ty,k);if((M[e]|M[e+1]<<8)!=6)return bad+'target area is not blank)'}
+ const sc=[...String(seed)],sd=sc.length>8?sc.slice(0,7).join('')+'~':sc.join('');
+ const lines=['Pokémon Clover','Randomizer','v'+VERSION,'Seed: '+sd],pix=new Uint8Array(W*H);
+ lines.forEach((t,li)=>[...t].slice(0,14).forEach((ch,ci)=>{const gl=FONT35[ch]||FONT35['?'];for(let r=0;r<6;r++)for(let x=0;x<3;x++)if(gl[r]>>(2-x)&1)pix[(3+li*6+r)*W+ci*4+x]=1}));
+ const tiles=[],seen=new Map(),M2=M.slice();
+ for(let ty=0;ty<NR;ty++)for(let k=0;k<NC;k++){const tb=new Uint8Array(32);let lit=0;
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){const on=pix[(ty*8+y)*W+k*8+x];lit|=on;tb[y*4+(x>>1)]|=(on?1:15)<<(4*(x&1))} /* text = palette colour 1 (white), background = colour 15 (black, like the blank tile 6) */
+  if(!lit)continue;const key=tb.join();let id=seen.get(key);if(id===undefined){id=T.length/32+tiles.length;seen.set(key,id);tiles.push(tb)}
+  M2[ent(ty,k)]=id&255;M2[ent(ty,k)+1]=id>>8}
+ const T2=new Uint8Array(T.length+tiles.length*32);T2.set(T);tiles.forEach((tb,i)=>T2.set(tb,T.length+i*32));
+ if(T2.length/32>448)return bad+'too many tiles)'; /* the tilemap lives at VRAM 0x3800 = tile 448 */
+ const tE=lzEnc(T2),mE=lzEnc(M2),need=tE.length+mE.length;
+ let bs=-1,bl=0;for(let i=0;i<rom.length;){if(rom[i]==0xff){let j=i;while(j<rom.length&&rom[j]==0xff)j++;if(j-i>bl){bl=j-i;bs=i}i=j}else i++}
+ const at=(bs+bl-need)&~3; /* taken from the END of the largest free block, away from the egg-NPC text which starts at its beginning */
+ if(bs<0||at<bs+16)return bad+'not enough free space)';
+ rom.set(tE,at);rom.set(mE,at+tE.length);
+ put(POOL,0x08000000+at);put(POOL+4,0x08000000+at+tE.length);
+ put(CHK+4,sum(POOL,12));put(CHK+8,0x08000000+at);put(CHK+12,sum(at,16));
+ return `Title screen: now shows randomizer v${VERSION} and the seed (${need} bytes of free space used, integrity check updated to match)`}
 function randomize(rom,o,seed){
  const d=new DataView(rom.buffer),g=a=>d.getUint16(a,true),s=(a,v)=>d.setUint16(a,v,true),u32=a=>d.getUint32(a,true);
  let h=2166136261;for(const c of String(seed)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
@@ -78,7 +130,16 @@ function randomize(rom,o,seed){
   if(okp){PICK.forEach((a,i)=>{s(a+3,pk[i]);s(a+6,pk[i]);n++});CMPS.forEach((a,i)=>s(a+3,pk[i]));VIEW.forEach((a,i)=>{s(a+1,pk[i]);s(a+10,pk[i])});pickLog=' [pick-one: '+pk.map(nm).join(', ')+']'}else pickLog=' [pick-one gift NOT patched: unexpected bytes]';
   let sh=0;SHOP.forEach(grp=>{if(!grp.every(a=>(rom[a]==0x16||rom[a]==0x21)&&SPS.has(g(a+3))))return;
    const old=[...new Set(grp.map(a=>g(a+3)))],nw=samp(SP,old.length);grp.forEach(a=>s(a+3,nw[old.indexOf(g(a+3))]));sh+=old.length});
-  L.push(`Gift Pokémon: ${n} (includes the level-20 pick-one gift) + ${sh} purchasable Pokémon; shop and menu text still show the old names${pickLog}`)}
+  /* giveegg (0x7a + u16 species): the two gift eggs, and the shady seller's four possible eggs (distinct species) */
+  let eg=0;EGGS.forEach(a=>{if(rom[a]==0x7a&&SPS.has(g(a+1))){s(a+1,pick(SP));eg++}});
+  if(EGGSELL.every(a=>rom[a]==0x7a&&SPS.has(g(a+1)))){samp(SP,EGGSELL.length).forEach((v,i)=>s(EGGSELL[i]+1,v));eg+=EGGSELL.length}
+  /* in-game NPC trades: 60-byte entries at 0xf6e2f4 (the game code points here); species you receive at +12, species you hand over at +56 (left alone).
+     A nickname that is just the old species name is renamed to the new species name. */
+  let tr=0;for(let k=0;k<NTRADES;k++){const a=TRADES+60*k,old=g(a+12),want=g(a+56);
+   if(!SPS.has(old)||want<1||want>=412)continue;
+   const nw=pick(SP);let same=true;for(let j=0;j<11;j++){if(rom[a+j]!=rom[O.names+11*old+j]){same=false;break}if(rom[a+j]==255)break}
+   s(a+12,nw);if(same)for(let j=0;j<11;j++)rom[a+j]=rom[O.names+11*nw+j];tr++}
+  L.push(`Gift Pokémon: ${n} (includes the level-20 pick-one gift) + ${eg} eggs + ${tr} in-game trades (received Pokémon only) + ${sh} purchasable Pokémon; shop and menu text still show the old names${pickLog}`)}
  if(o.starters){const n=samp(SP,3),mp={1:n[0],7:n[1],4:n[2]};n.forEach((v,j)=>s(O.start+2*j,v));
   for(const b of BALLS){s(b+8,mp[g(b+8)]);s(b+13,mp[g(b+13)])}
   L.push('Starters (balls 1-3): '+n.map(nm).join(', ')+' (the ball descriptions still show the old names)')}
@@ -144,10 +205,11 @@ function randomize(rom,o,seed){
  if(o.wild||o.starters||o.gift||o.wt){let n=0;
   if(rom[0xeca5d7]==3)for(let a=0xeca4cc;a<0xeca640;a++)if(rom[a]==4&&u32(a+1)==0x08eca609){d.setUint32(a+1,0x08eca5d7,true);n++}
   L.push(n==14?'Legendary anti-cheat check disabled (14 species checks bypassed)':'WARNING: legendary anti-cheat check could not be patched ('+n+'/14 found)')}
+ L.push(patchTitle(rom,seed));
  return L}
 function check(r){
- if(r.length!=16777216)return'Unexpected file size: this tool supports the 16 MB Pokémon Clover v1.3 ROM only.';
- if(String.fromCharCode(...r.slice(0xAC,0xB0))!='BPEE'||r[O.names+11]!=0xC1||r[O.names+12]!=0xE6||r[O.names+13]!=0xD5)return'This does not look like Pokémon Clover v1.3.';
+ if(r.length!=16777216)return'Unexpected file size: this tool supports the 16 MB Pokémon Clover ROM only.';
+ if(String.fromCharCode(...r.slice(0xAC,0xB0))!='BPEE'||r[O.names+11]!=0xC1||r[O.names+12]!=0xE6||r[O.names+13]!=0xD5)return'This does not look like a Pokémon Clover ROM.';
  const d=new DataView(r.buffer);if(d.getUint16(O.start,true)!=1||d.getUint16(O.start+2,true)!=7||d.getUint16(O.start+4,true)!=4)return'Starter table not found: this ROM is a different version or already randomized for starters.';
  if(!BALLS.every((b,i)=>r[b]==0x16&&d.getUint16(b+3,true)==i&&d.getUint16(b+8,true)==[1,7,4][i]))return'Starter ball scripts not found: this ROM is a different version.';
  if(d.getUint32(0xee8510,true)!=1||d.getUint32(0xee8514,true)!=0x08ee8a1c||d.getUint32(0x45e0c,true)!=0x08ee8510)return'Egg move table not found: this ROM is a different version.';
@@ -156,12 +218,12 @@ function check(r){
  if(d.getUint32(0x297fec,true)!=0x08aa7afc)return'Wonder Trade table not found: this ROM is a different version.';
  return''}
 if(typeof document!=='undefined'&&document.getElementById('go')){
- const $=i=>document.getElementById(i);let rom=null;
+ const $=i=>document.getElementById(i);let rom=null;$('ft').textContent='Pokémon Clover Randomizer v'+VERSION;
  $('ops').innerHTML=OPTS.map(([k,t,x])=>`<label class="o${x?' d':''}"><input type="checkbox" id="o_${k}"${x?' disabled':' checked'}> <span>${t}</span></label>`).join('');
  const newSeed=()=>$('seed').value=Math.random().toString(36).slice(2,10);newSeed();$('rs').onclick=newSeed;
  $('all').onclick=()=>{const bx=OPTS.filter(o=>!o[2]).map(o=>$('o_'+o[0]));const on=bx.every(b=>b.checked);bx.forEach(b=>b.checked=!on)};
  $('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;rom=new Uint8Array(await f.arrayBuffer());const err=check(rom);$('st').textContent=err||'ROM accepted: '+f.name;$('go').disabled=!!err};
  $('go').onclick=()=>{const out=rom.slice(),o={};OPTS.forEach(([k])=>{const b=$('o_'+k);o[k]=b&&b.checked&&!b.disabled});const seed=$('seed').value||'0';
-  const log=randomize(out,o,seed);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'application/octet-stream'}));a.download=`Pokemon_Clover_v1_3_randomized_${seed}.gba`;a.click();
+  const log=randomize(out,o,seed);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'application/octet-stream'}));a.download=`Pokemon_Clover_randomized_${seed}.gba`;a.click();
   $('st').textContent='Done. Seed: '+seed+'\n'+log.join('\n')}}
 </script></body></html>
