@@ -32,6 +32,15 @@ const SHOP=[[0x1698e4,0x1698fa,0x169910,0x169926,0x169b05,0x169b15],[0x88417e,0x
 const EGGS=[0x284c21,0xfac81c],EGGSELL=[0xaa100a,0xaa1013,0xaa101c,0xaa1025],TRADES=0xf6e2f4,NTRADES=14;
 const PICK=[0x873ae8,0x873f9d,0x873fb8],CMPS=[0x873b0d,0x873b18,0x873b23],VIEW=[0x861be0,0x861bf5,0x861c0a];
 const STAT=[0x19fb9b,0x251c37,0x2a5543,0x2bff2e,0x2c085d,0x2f2c17,0x7c899c,0x7cd5e0,0x857add,0x85d392,0x863bea,0x86f09e,0x876771,0x8d8cee,0x8df84b,0x16c980,0x864401,0xf9d2c6,0x732d8d,0x732d9c,0x7f4820,0x7f60fb,0x86b571,0x8e0671,0x8e290a,0x887fde,0xecce5f,0xecce95,0x294b40,0x5049ed,0xafd9f1,0xf442c0,0xf4431c,0xf44371,0xfd6f68,0xfe1a05,0xfe1a55,0xfe1ca7,0xfe1e21,0xcdea0c,0xed2bda,0xed2bc3,0x8a99ea,0x2c0271,0x2b8f7d,0x16a046,0x28c4a0,0x2c0354,0x2c032c,0x7f23e0,0xfd5d54];
+/* Totem bosses: the battle code picks each totem's intro script (0xbad4d8) and its stat-stage boosts (0xba4a88) by comparing the enemy's species with
+   hard-coded 8-bit IDs. TOTEM lists the encounter keys (species:level:item) in the game's own index order; the patch below replaces both compare chains
+   with one lookup over a 16-bit species table, so any species works. TOT_*_ORIG are the expected original bytes and TOT_*_CODE/NEW the replacement code. */
+const TOTEM=['128:37:171','248:70:0','131:80:215','114:65:0','375:70:174','230:100:110','151:80:45','348:50:180','75:5:0'];
+const TOT_A=0xbad4e6,TOT_B=0xba4a88,TOT_POOL=0xba4b48;
+const TOT_A_ORIG='09880020802919d00120f82916d00220832913d00320722910d00420264a91420cd00520e62909d00620972906d00720224a914202d008204b2919d1';
+const TOT_A_CODE='088800f004f8092832d017e030880eb406a100220b88834203d002310132092af8db101c0ebc00287047';
+const TOT_B_ORIG='3088802839d0f82832d083282bd0722822d02b49884217d0e6280dd04b2804d0';
+const TOT_B_NEW='08f033fd39d0012832d002282bd0032822d02b49884217d005280dd0082804d0';
 const OPTS=[['wild','Randomize wild encounters (also includes stationary encounters)'],['gift','Randomize gift Pokémon (includes eggs, trades and purchasable Pokémon)'],['starters','Randomize starters'],['wt','Randomize Wonder Trade Pokémon (species only)'],
 ['learn','Randomize level-up moves'],['tm','Randomize TM moves (HMs are kept so the game stays beatable)'],['tutor','Randomize tutor moves'],
 ['egg','Randomize egg moves'],['abil','Randomize abilities (2 regular + 2 hidden slots)'],
@@ -40,7 +49,7 @@ const OPTS=[['wild','Randomize wild encounters (also includes stationary encount
 /* ===== Title screen: show the randomizer version and seed =====
    The splash screen (BG0, 4bpp tiles + 32x32 tilemap, both LZ77) has a blank area at the top right (tile columns 23-29, rows 0-3).
    Text is drawn with the tiny 3x5 font below (3 columns, 6 rows per glyph; leftmost pixel = bit 2; drawn for this tool). */
-const VERSION='1.4.5';
+const VERSION='1.4.6';
 const FONT35={" ":[0,0,0,0,0,0],"0":[7,5,5,5,7,0],"1":[2,6,2,2,7,0],"2":[6,1,2,4,7,0],"3":[6,1,2,1,6,0],"4":[5,5,7,1,1,0],"5":[7,4,6,1,6,0],"6":[3,4,7,5,7,0],"7":[7,1,2,2,2,0],"8":[7,5,7,5,7,0],"9":[7,5,7,1,6,0],"A":[2,5,7,5,5,0],"B":[6,5,6,5,6,0],"C":[3,4,4,4,3,0],"D":[6,5,5,5,6,0],"E":[7,4,6,4,7,0],"F":[7,4,6,4,4,0],"G":[3,4,5,5,3,0],"H":[5,5,7,5,5,0],"I":[7,2,2,2,7,0],"J":[1,1,1,5,2,0],"K":[5,5,6,5,5,0],"L":[4,4,4,4,7,0],"M":[5,7,7,5,5,0],"N":[6,5,5,5,5,0],"O":[2,5,5,5,2,0],"P":[6,5,6,4,4,0],"Q":[2,5,5,7,3,0],"R":[6,5,6,5,5,0],"S":[3,4,2,1,6,0],"T":[7,2,2,2,2,0],"U":[5,5,5,5,7,0],"V":[5,5,5,5,2,0],"W":[5,5,7,7,5,0],"X":[5,5,2,5,5,0],"Y":[5,5,2,2,2,0],"Z":[7,1,2,4,7,0],"a":[0,3,1,3,7,0],"b":[4,4,6,5,6,0],"c":[0,3,4,4,3,0],"d":[1,1,3,5,3,0],"e":[0,3,7,4,3,0],"f":[3,4,7,4,4,0],"g":[0,3,5,3,1,6],"h":[4,4,6,5,5,0],"i":[2,0,2,2,2,0],"j":[1,0,1,1,5,2],"k":[4,4,5,6,5,0],"l":[6,2,2,2,3,0],"m":[0,7,7,5,5,0],"n":[0,6,5,5,5,0],"o":[0,2,5,5,2,0],"p":[0,6,5,6,4,4],"q":[0,3,5,3,1,1],"r":[0,3,4,4,4,0],"s":[0,3,6,1,6,0],"t":[2,7,2,2,3,0],"u":[0,5,5,5,3,0],"v":[0,5,5,5,2,0],"w":[0,5,5,7,7,0],"x":[0,5,2,2,5,0],"y":[0,5,5,3,1,6],"z":[0,7,2,4,7,0],".":[0,0,0,0,2,0],",":[0,0,0,2,2,4],":":[0,2,0,2,0,0],";":[0,2,0,2,2,4],"-":[0,0,7,0,0,0],"_":[0,0,0,0,0,7],"!":[2,2,2,0,2,0],"?":[6,1,2,0,2,0],"/":[1,1,2,4,4,0],"'":[2,2,0,0,0,0],"(":[2,4,4,4,2,0],")":[2,1,1,1,2,0],"+":[0,2,7,2,0,0],"=":[0,7,0,7,0,0],"*":[0,5,2,5,0,0],"#":[5,7,5,7,5,0],"~":[0,0,3,6,0,0],"@":[2,5,7,4,3,0],"&":[2,5,2,5,3,0],"%":[5,1,2,4,5,0],"$":[3,6,2,3,6,0],"<":[1,2,4,2,1,0],">":[4,2,1,2,4,0],"[":[6,4,4,4,6,0],"]":[3,1,1,1,3,0],"\"":[5,5,0,0,0,0],"|":[2,2,2,2,2,0],"é":[1,3,7,4,3,0]};
 function lzDec(r,a){ /* standard GBA LZ77 (type 0x10) -> Uint8Array, or null if the data is not valid */
  if(r[a]!=0x10)return null;const n=r[a+1]|r[a+2]<<8|r[a+3]<<16;if(n<1||n>0x20000)return null;
@@ -103,15 +112,24 @@ function randomize(rom,o,seed){
  if(o.wild){const arr=new Map();
   for(let i=0;i<161;i++){const hd=O.wild+20*i;[12,5,5,10].forEach((n,k)=>{const p=u32(hd+4+4*k);if(!p)return;const w=u32(p-0x08000000+4)-0x08000000;if(w<0||w>=rom.length)return;arr.set(w,Math.max(arr.get(w)||0,n))})}
   let n=0;arr.forEach((len,a)=>{for(let k=0;k<len;k++){const q=a+4*k+2;if(SPS.has(g(q))){s(q,pick(SP));n++}}});
-  let st=0,cr=0,cm=0;const grp=new Map();
+  let st=0,cr=0,cm=0;const grp=new Map(),usedT=new Set();
   for(const a of STAT)if(rom[a]==0xb6&&SPS.has(g(a+1))){const old=g(a+1),key=old+':'+rom[a+3]+':'+g(a+4);
-   if(!grp.has(key))grp.set(key,pick(SP));const nw=grp.get(key);s(a+1,nw);st++;
+   if(!grp.has(key)){let v=pick(SP);if(TOTEM.includes(key)){while(usedT.has(v))v=pick(SP);usedT.add(v)}grp.set(key,v)}const nw=grp.get(key);s(a+1,nw);st++;
    for(let b=a-100;b<a+160;b++)if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}}
   const perOld=new Map();grp.forEach((nw,key)=>{const old=+key.split(':')[0];perOld.set(old,perOld.has(old)?-1:nw)});
   perOld.forEach((nw,old)=>{if(nw>0)for(let b=0xfe19c0;b<0xfe1e80;b++)if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}});
+  /* totem bosses: swap the two species compare chains for a lookup over the randomized species (verified against the original bytes first) */
+  const hx=(a,n)=>Array.from(rom.subarray(a,a+n),b=>b.toString(16).padStart(2,'0')).join('');
+  let tb='';
+  if(TOTEM.every(k=>grp.has(k))&&hx(TOT_A,60)==TOT_A_ORIG&&hx(TOT_B,32)==TOT_B_ORIG&&u32(TOT_POOL)==0x177){
+   const put=(a,h)=>{for(let i=0;i<h.length;i+=2)rom[a+i/2]=parseInt(h.substr(i,2),16)};
+   put(TOT_A,TOT_A_CODE);TOTEM.forEach((k,i)=>s(TOT_A+42+2*i,grp.get(k)));put(TOT_B,TOT_B_NEW);d.setUint32(TOT_POOL,4,true);
+   tb=`, totem boss boosts re-targeted: ${TOTEM.map(k=>nm(grp.get(k))).join('/')}`}
+  else tb=', totem boss boosts NOT patched (unexpected code)';
   let roam='';
-  if(rom[0x141caa]==0x90&&rom[0x141cb4]==0x90&&rom[0x141cb8]==0x90&&rom[0x141cab]==0x26&&rom[0x141cb5]==0x26&&rom[0x141cb9]==0x26){
-   const rs=pick(SP.filter(x=>x<=255));[0x141caa,0x141cb4,0x141cb8].forEach(a=>rom[a]=rs);
+  /* roamer: 3 x "movs r6,#species" (8-bit) -> one "ldr r6,=species" (16-bit) with its constant in the freed slot at 0x141cb4 */
+  if(rom[0x141caa]==0x90&&rom[0x141cb4]==0x90&&rom[0x141cb8]==0x90&&rom[0x141cab]==0x26&&rom[0x141cb5]==0x26&&rom[0x141cb9]==0x26&&g(0x141ca4)==0xd006&&g(0x141ca8)==0xd006&&g(0x141cb6)==0xe000){
+   const rs=pick(SP);s(0x141ca4,0xd001);s(0x141ca8,0xd0ff);s(0x141caa,0x4e02);d.setUint32(0x141cb4,rs,true);
    const mp=new Map([[144,rs]]);if(grp.has('145:60:107'))mp.set(145,grp.get('145:60:107'));if(grp.has('146:50:0'))mp.set(146,grp.get('146:50:0'));
    for(let b=0x732a00;b<0x732e00;b++)mp.forEach((nw,old)=>{
     if(rom[b]==0xa1&&g(b+1)==old&&g(b+3)<8){s(b+1,nw);cr++}
@@ -124,7 +142,7 @@ function randomize(rom,o,seed){
    const q=[0,1,2,3].map(j=>blk+5*j).filter((a,j)=>rom[a]==0x16&&rom[a+1]==j&&rom[a+2]==0x80&&g(a+3)>=1&&g(a+3)<720);
    samp(MV,q.length).forEach((m,j)=>s(q[j]+3,m));cm+=q.length}
   let gr=0;for(let k=0;k<80;k++){const a=0xcf8ce8+4*k;if(g(a)>=1&&g(a)<=100&&SPS.has(g(a+2))){s(a+2,pick(SP));gr++}}
-  L.push(`Wild encounter slots: ${n}, static encounters: ${st} (${cm} scripted boss/legendary moves, ${cr} cry commands), hidden grotto Pokémon: ${gr}${roam}`)}
+  L.push(`Wild encounter slots: ${n}, static encounters: ${st} (${cm} scripted boss/legendary moves, ${cr} cry commands), hidden grotto Pokémon: ${gr}${roam}${tb}`)}
  if(o.gift){let n=0,pickLog='';for(const a of GIVE)if(rom[a]==0x79&&SPS.has(g(a+1))){s(a+1,pick(SP));n++}
   const pk=samp(SP,3),OLD=[152,155,158],okp=PICK.every((a,i)=>rom[a]==0x16&&g(a+3)==OLD[i]&&rom[a+5]==0xa1&&g(a+6)==OLD[i])&&CMPS.every((a,i)=>rom[a]==0x21&&g(a+3)==OLD[i])&&VIEW.every((a,i)=>rom[a]==0x75&&g(a+1)==OLD[i]&&g(a+10)==OLD[i]);
   if(okp){PICK.forEach((a,i)=>{s(a+3,pk[i]);s(a+6,pk[i]);n++});CMPS.forEach((a,i)=>s(a+3,pk[i]));VIEW.forEach((a,i)=>{s(a+1,pk[i]);s(a+10,pk[i])});pickLog=' [pick-one: '+pk.map(nm).join(', ')+']'}else pickLog=' [pick-one gift NOT patched: unexpected bytes]';
